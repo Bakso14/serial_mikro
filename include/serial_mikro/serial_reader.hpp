@@ -84,7 +84,7 @@ public:
         return true;
     }
 
-    bool control1motor(uint8_t nomor_motor, std::string &msg){
+    bool control1motor(uint8_t nomor_motor, const std::string &msg){
 
         std::string motor_code;
         std::string data;
@@ -95,24 +95,24 @@ public:
             motor_code = "7";
         }else if(nomor_motor==3){
             motor_code = "10";
+        } else {
+            return false;
         }
 
-
-        data = motor_code + msg ;
-
-        sendData(data);
+        data = motor_code + msg;
+        return sendData(data);
     }
     
     bool serentak3motor(const std::string &msg){
-        sendData(msg);
+        return sendData(msg);
     }
 
     bool serentak3motor_waktu(const std::string &msg){
-        sendData(msg);
+        return sendData(msg);
     }
 
     bool serentak3motor_jarak(const std::string &msg){
-        sendData(msg);
+        return sendData(msg);
     }
 
 private:

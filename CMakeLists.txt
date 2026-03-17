@@ -8,13 +8,14 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
 
 include_directories(
   include
 )
 
 add_executable(test_motors src/test_motors.cpp)
-ament_target_dependencies(test_motors rclcpp)
+ament_target_dependencies(test_motors rclcpp std_msgs)
 
 install(TARGETS 
   test_motors
