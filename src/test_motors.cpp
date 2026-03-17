@@ -36,10 +36,34 @@ private:
       return;
     }
 
-    std::string payload;
+    std::string received;
     for (size_t i = 0; i < msg->data.size(); ++i) {
-      if (i > 0) payload += ",";
-      payload += std::to_string(msg->data[i]);
+      if (i > 0) {
+        received += ",";
+      }
+      received += std::to_string(msg->data[i]);
+    }
+
+    RCLCPP_INFO(this->get_logger(), "Received msg->data: %s", received.c_str());
+
+    std::string payload = "2";
+    for (size_t i = 0; i < msg->data.size(); ++i) {
+      payload += ",";
+      if(msg->data[i] < 0){
+        payload += "1";
+      }else{
+        payload += "0";
+      }
+    }
+
+    for (size_t i = 0; i < msg->data.size(); ++i) {
+      payload += ",";
+      if(msg->data[i]>0){
+        payload += std::to_string(msg->data[i]);
+      }else{
+        payload += std::to_string(abs(msg->data[i]));
+      }
+      
     }
 
     if (reader_.sendData(payload)) {
