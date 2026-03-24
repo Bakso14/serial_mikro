@@ -1,6 +1,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "serial_mikro/serial_reader.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
+#include "geometry_msgs/msg/twist.hpp"
 #include <chrono>
 
 using namespace std::chrono_literals;
@@ -20,6 +21,11 @@ public:
       "real_wheel_controller_combined",
       10,
       std::bind(&SerialBridgeNode::onWheelCombined, this, std::placeholders::_1));
+    
+    ik_subscription_ = this->create_subscription<geometry_msgs::msg::Twist>(
+      "cmd_vel_real",
+      10,
+      std::bind(&SerialBridgeNode::inversekinematics, this, std::placeholders::_1));
 
     timer_ = this->create_wall_timer(
       100ms,
@@ -73,6 +79,42 @@ private:
     }
   }
 
+  void inversekinematics(const geometry_msgs::msg::Twist::SharedPtr msg ){
+    // matrix transformasi inverse untuk robot omni 3 roda (wheel speed = matrix * [vx, vy, wz])
+    std::array<double, 9> matrix_kecepatan = {
+      -0.3333, 0.5774, 0.0317,
+      -0.3333, -0.5774, 0.0317,
+       0.6667, 0.0,    0.0317
+    };
+
+    double vx = msg->linear.x;
+    double vy = msg->linear.y;
+    double wz = msg->angular.z;
+
+    double V1 = matrix_kecepatan[6] * vx + matrix_kecepatan[7] * vy + matrix_kecepatan[8] * wz;
+    double V2 = matrix_kecepatan[3] * vx + matrix_kecepatan[4] * vy + matrix_kecepatan[5] * wz;
+    double V3 = matrix_kecepatan[0] * vx + matrix_kecepatan[1] * vy + matrix_kecepatan[2] * wz;
+
+    RCLCPP_INFO(this->get_logger(), "IK: V1=%.4f, V2=%.4f, V3=%.4f", V1, V2, V3);
+
+    // Kirim data ke serial jika diperlukan (format diedit sesuai firmware pengendali)
+    // Contoh: "2,dir1,dir2,dir3,abs1,abs2,abs3"
+    std::string payload = "2";
+    std::array<double, 3> Vs = {V1, V2, V3};
+    for (auto w : Vs) {
+      payload += ",";
+      payload += (w < 0 ? "1" : "0");
+    }
+    for (auto w : Vs) {
+      payload += ",";
+      payload += std::to_string(std::llround(std::abs(w))); // pembulatan ke int untuk protokol serial
+    }
+
+    if (!reader_.sendData(payload)) {
+      RCLCPP_ERROR(this->get_logger(), "Gagal kirim IK ke serial: %s", payload.c_str());
+    }
+  }
+
   void tickSerialRead()
   {
     if (reader_.readLine()) {
@@ -83,6 +125,7 @@ private:
 
   SerialReader reader_;
   rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscription_;
+  rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr ik_subscription_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
